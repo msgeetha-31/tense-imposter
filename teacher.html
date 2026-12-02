@@ -291,16 +291,20 @@ async function newGame(){
   $("#new").disabled=true;$("#new").textContent="Creating…";
   try{
     uid=await freshAuth(false);
-    const tryCreate=async()=>{for(let k=0;k<8;k++){const c=String(Math.floor(100000+Math.random()*900000));
-      const ex=await DB.ref("imp/"+c+"/owner").get();if(ex.exists())continue;
-      await DB.ref("imp/"+c).set({owner:AUTH.currentUser.uid,status:"lobby",createdAt:TS});return c;}throw new Error("Could not create a code, please try again.");};
-    let c;try{c=await tryCreate();}catch(e){if(!/permission/i.test(e.message||""))throw e;await freshAuth(true);c=await tryCreate();}
+    // write directly: the database rules refuse a code that already belongs to someone else, so just try another
+    const timeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error("The connection is slow. Please check the internet and try again.")),ms))]);
+    let c=null,refreshed=false;
+    for(let k=0;k<8&&!c;k++){const cc=String(Math.floor(100000+Math.random()*900000));
+      try{await timeout(DB.ref("imp/"+cc).set({owner:AUTH.currentUser.uid,status:"lobby",createdAt:TS}),10000);c=cc;}
+      catch(e){if(!/permission/i.test(e.message||""))throw e;if(!refreshed){refreshed=true;await freshAuth(true);}}}
+    if(!c)throw new Error("Could not create a code, please try again.");
     uid=AUTH.currentUser.uid;open(c);
   }catch(e){home("Error: "+(e.message||e));}
 }
 function stopWatch(){if(gref){gref.off();gref=null;}G=null;}
 function open(c){stopWatch();code=c;prevN=-1;prevKey="";try{localStorage.setItem(LS,c);}catch(e){}
-  gref=DB.ref("imp/"+c);gref.on("value",s=>{G=norm(s.val());
+  let drawn=false;setTimeout(()=>{if(!drawn&&code===c)location.reload();},9000); // safety: never stay stuck on an old screen
+  gref=DB.ref("imp/"+c);gref.on("value",s=>{drawn=true;G=norm(s.val());
     if(!G||G.owner!==uid){try{localStorage.removeItem(LS);}catch(e){}home(G?"That game belongs to another teacher.":"Game not found.");return;}
     autoRoles();sounds();draw();},e=>home("Error: "+e.message));}
 let prevN=-1,prevKey="";
@@ -342,7 +346,11 @@ function bindTop(){
     pk.addEventListener("pointerdown",on);pk.addEventListener("pointerleave",off);}
   const eg=$("#endg");if(eg)eg.onclick=()=>{if(!armEnd){armEnd=true;draw();setTimeout(()=>{armEnd=false;if(G)draw();},4000);return;}armEnd=false;
     if(G.status==="lobby"){gref.remove();try{localStorage.removeItem(LS);}catch(e){}home();}else endGame("none","teacher");};
-  $("#newg").onclick=()=>{try{localStorage.removeItem(LS);}catch(e){}home();};
+  $("#newg").onclick=async()=>{
+    // close the old room first so students can't stay stuck in it
+    const old=gref,st=G&&G.status;
+    try{if(old){if(st==="lobby")await old.remove();else if(st==="live")await old.update({status:"end",endedAt:TS,"st/win":"none","st/why":"teacher","st/reveal":true,"st/until":null});}}catch(e){}
+    try{localStorage.removeItem(LS);}catch(e){}code=null;home();};
 }
 function draw(){
   if(!G)return;

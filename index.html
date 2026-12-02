@@ -251,7 +251,7 @@ const app=$("#app");
 const KEY="impStudent";
 function saveSess(){try{localStorage.setItem(KEY,JSON.stringify({code,name:myName}));}catch(e){}}
 function loadSess(){try{return JSON.parse(localStorage.getItem(KEY)||"null");}catch(e){return null;}}
-function clearSess(){try{localStorage.removeItem(KEY);}catch(e){}}
+function clearSess(){try{localStorage.setItem(KEY,JSON.stringify({code:null,name:myName}));}catch(e){}} // forget the game, keep the name
 
 function startScreen(msg){
   if(gref){gref.off();gref=null;}G=null;lastKey="";
@@ -477,8 +477,8 @@ setInterval(()=>{const t=$("#tm");if(!t||!G||!G.st)return;const st=G.st;
   else t.textContent="";},250);
 // boot
 soundButton(false);
-(async()=>{const s=loadSess();
-  if(s&&s.code){try{uid=await freshAuth(false);const g=(await withAuth(()=>DB.ref("imp/"+s.code).get())).val();
+(async()=>{const s=loadSess();const urlCode=new URLSearchParams(location.search).get("code");
+  if(s&&s.code&&(!urlCode||urlCode===s.code)){try{uid=await freshAuth(false);const g=(await withAuth(()=>DB.ref("imp/"+s.code).get())).val();
     if(g&&g.players&&g.players[AUTH.currentUser.uid]&&g.status!=="end"){uid=AUTH.currentUser.uid;code=s.code;myName=s.name;roleSeen=g.status==="live";watch();return;}}catch(e){}}
   startScreen();})();
 </script></body></html>
