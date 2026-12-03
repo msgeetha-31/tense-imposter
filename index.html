@@ -205,7 +205,7 @@ const QS=[
  "Past Perfect: my friends finished eating before I arrived. Use had + eaten.","过去完成时：我到之前他们已经吃完。",
  "Past Continuous: they were in the middle of dinner, so use were + eating.","过去进行时：他们正在吃。",2,"B"],
 ["Did you _____ to lock the front door before leaving?",["remembered","remembering","remember","remembers"],2,
- "After 'Did', always use the base verb (no -ed, no -s).","Did 后面用动词原形。",
+ "Past Simple: After 'Did', always use the base verb (no -ed, no -s).","一般过去时：Did 后面用动词原形。",
  "Past Simple: it is a past question, so the verb needs -ed.","一般过去时：过去的问题，动词加 -ed。",0,"B"],
 ["My father _____ home when he received an unexpected phone call.",["drove","was driving","has driven","had driven"],1,
  "Past Continuous: he was in the middle of driving when the call came.","过去进行时：开车途中接到电话。",
@@ -246,6 +246,9 @@ const QS=[
 ];
 const SECT={A:"Present tenses (Q1–10)",B:"Past tenses (Q11–20)",C:"Future tenses (Q21–30)",ALL:"All tenses (Q1–30)"};
 
+// tense name only (text before the first colon)
+function tense(s){return String(s).split(/[:：]/)[0].trim();}
+
 let uid=null,code=null,myName="",gref=null,G=null,roleSeen=false,lastKey="",lastPh="";
 const app=$("#app");
 const KEY="impStudent";
@@ -259,7 +262,7 @@ function startScreen(msg){
   app.innerHTML=`<div class="card center fade">
    <div class="rocket">🚀</div>
    <h1>Tense Imposter</h1><div class="zh">时态卧底 · 太空任务</div>
-   <p>Answer tense questions with your crew. But watch out: someone has <b style="color:var(--imp)">fake hints</b> and is trying to trick everyone!</p>
+   <p>Answer tense questions with your crew. But watch out: someone sees a <b style="color:var(--imp)">fake tense</b> and is trying to trick everyone!</p>
    <p class="zh">和队员一起回答时态题。小心！卧底拿到的是假提示，想骗大家答错。</p>
    <div style="text-align:left;max-width:360px;margin:0 auto">
     <label>Your name 名字</label><input id="nm" maxlength="20" value="${esc(s.name||"")}" placeholder="e.g. Aina">
@@ -351,7 +354,7 @@ function renderLobby(){
    <div class="card" style="text-align:left;margin-top:16px"><b>How to play 怎么玩</b>
     <ol style="margin:.4em 0 0;padding-left:1.2em">
      <li>The game secretly picks some <b style="color:var(--imp)">imposters</b>. Everyone else is <b style="color:var(--crew)">crew</b>. 系统秘密选出卧底。</li>
-     <li>Each round has a tense question. Crew get a <b>real hint</b>. Imposters get a <b>fake hint</b>. 队员拿真提示，卧底拿假提示。</li>
+     <li>Each round has a tense question. Crew see the <b>correct tense</b>. Imposters see a <b>wrong tense</b> and a secret crewmate to frame. 队员看到正确时态，卧底看到错误时态和嫁祸对象。</li>
      <li>Discuss out loud, then choose your answer. 大声讨论，然后作答。</li>
      <li>See who chose what. Every 3 questions there is an emergency meeting: <b>vote</b> out the person you think is the imposter. 每3题投票一次。</li>
      <li>Crew win by ejecting all imposters. Imposters win if the class gets 3 sabotages or they survive to the end. 找出全部卧底队员就赢。</li>
@@ -367,19 +370,28 @@ function showRoleCard(){
     <div class="muted">Your secret role 你的秘密身份</div>
     <div class="emoji">${imp?"🕵️":"👨‍🚀"}</div>
     <div class="role ${imp?"imp":"crew"}">${imp?"IMPOSTER 卧底":"CREW 队员"}</div>
-    ${imp?`<p>You will get <b>fake hints</b>. Push the class towards the wrong answer, but don't get caught! 你会拿到假提示，带大家答错，但别被发现！</p>`
-         :`<p>You get <b>real hints</b>. Answer correctly and find the ${n>1?n+" imposters":"imposter"}! 你拿到真提示，答对题并找出卧底！</p>`}
+    ${imp?`<p>You will see a <b>wrong tense</b> and a <b>frame target</b>. Push the class to the wrong answer and make them suspect your target. Don't get caught! 你会看到错误时态和嫁祸对象，带大家答错并嫁祸给 TA，别被发现！</p>`
+         :`<p>You see the <b>correct tense</b>. Answer correctly and find the ${n>1?n+" imposters":"imposter"}! 你拿到真提示，答对题并找出卧底！</p>`}
     <p class="muted">There ${n>1?"are <b>"+n+"</b> imposters":"is <b>1</b> imposter"} on this ship. 本局有 ${n} 个卧底。</p>
     <button class="btn ${imp?"red":"teal"}" id="okr" style="width:100%">Hide my role 隐藏身份</button></div></div>`;
   $("#okr").onclick=()=>{snd("tap");$("#ovl").innerHTML="";};
 }
 function hintBox(q){
   const imp=myRole()==="I"&&!isOut(uid);
-  if(imp)return `<div class="hint fake"><b>🔪 Your FAKE hint 假提示</b><br>${esc(q[5])}<div class="zh">${esc(q[6])}</div>
-     <div style="margin-top:6px">Try to make the class choose <b style="color:var(--imp)">${L[q[7]]}. ${esc(q[1][q[7]])}</b>. 引导大家选 ${L[q[7]]}。</div></div>`;
-  return `<div class="hint"><b>🛰️ Mission hint 任务提示</b><br>${esc(q[3])}<div class="zh">${esc(q[4])}</div>
-     <div class="muted" style="margin-top:6px;font-size:14px">Careful: imposters have different hints and will try to trick you. 小心卧底误导你。</div></div>`;
+  if(imp)return `<div class="hint fake"><b>🔪 Your FAKE tense 假时态</b><div style="font-size:24px;margin:4px 0"><b>${esc(tense(q[5]))}</b></div><div class="zh">${esc(tense(q[6]))}</div>
+     <div style="margin-top:6px">Say this tense confidently and push the class to <b style="color:var(--imp)">${L[q[7]]}. ${esc(q[1][q[7]])}</b>. 自信地说出这个时态，引导大家选 ${L[q[7]]}。</div>${frameBox()}</div>`;
+  return `<div class="hint"><b>🛰️ Tense hint 时态提示</b><div style="font-size:24px;margin:4px 0"><b>${esc(tense(q[3]))}</b></div><div class="zh">${esc(tense(q[4]))}</div>
+     <div class="muted" style="margin-top:6px;font-size:14px">Careful: imposters see a different tense and will try to trick you. 小心卧底说错时态误导你。</div></div>`;
 }
+// imposter's secret frame target: an alive crewmate to cast suspicion on (changes every meeting)
+function frameTarget(){
+  const crew=Object.keys(G.players||{}).filter(id=>id!==uid&&!isOut(id)&&(G.roles||{})[id]!=="I").sort();
+  if(!crew.length)return null;
+  const blk=Math.floor(G.st.r/vE());let h=blk*7919;for(const c of uid)h=(h*31+c.charCodeAt(0))>>>0;
+  return crew[h%crew.length];
+}
+function frameBox(){const t=frameTarget();if(!t)return "";
+  return `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--imp)">🎯 <b>Frame target 嫁祸对象: ${esc(pname(t))}</b><br><span style="font-size:14px">Make the crew suspect them, e.g. "${esc(pname(t))} chose the wrong answer!" 让大家怀疑 TA。</span></div>`;}
 function renderQ(){
   const q=curQ();
   app.innerHTML=`<div class="card fade">${header()}</div>
@@ -421,6 +433,7 @@ function renderVote(){
    <div class="card fade center"><div class="emoji">🚨</div><h2>Emergency meeting! 紧急会议！</h2>
     <p>${ghost?"Ghosts can't vote. Watch and see who gets ejected. 你不能投票。":"Who is the imposter? Vote, or skip if you're not sure. 谁是卧底？投票，或不确定就跳过。"}</p>
     <p class="muted" style="font-size:14px">✅❌ = each player's answers in the last ${Math.min(vE(),G.st.r+1)} question(s). 最近几题的对错。</p>
+    ${myRole()==="I"&&!ghost?`<div class="hint fake" style="text-align:left">${frameBox().replace('margin-top:8px;padding-top:8px;border-top:1px dashed var(--imp)','')}</div>`:""}
     ${ghost?"":`<div class="vlist" style="text-align:left">${alive.map(id=>`<button class="vbtn" data-v="${id}">🧑‍🚀 ${esc(pname(id))} <span style="float:right">${marks(id)}</span></button>`).join("")}
       <button class="vbtn" data-v="skip">⏭️ Skip 跳过</button></div><div class="muted" id="vs" style="margin-top:10px"></div>`}
    </div>`;

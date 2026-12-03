@@ -212,7 +212,7 @@ const QS=[
  "Past Perfect: my friends finished eating before I arrived. Use had + eaten.","过去完成时：我到之前他们已经吃完。",
  "Past Continuous: they were in the middle of dinner, so use were + eating.","过去进行时：他们正在吃。",2,"B"],
 ["Did you _____ to lock the front door before leaving?",["remembered","remembering","remember","remembers"],2,
- "After 'Did', always use the base verb (no -ed, no -s).","Did 后面用动词原形。",
+ "Past Simple: After 'Did', always use the base verb (no -ed, no -s).","一般过去时：Did 后面用动词原形。",
  "Past Simple: it is a past question, so the verb needs -ed.","一般过去时：过去的问题，动词加 -ed。",0,"B"],
 ["My father _____ home when he received an unexpected phone call.",["drove","was driving","has driven","had driven"],1,
  "Past Continuous: he was in the middle of driving when the call came.","过去进行时：开车途中接到电话。",
@@ -253,6 +253,9 @@ const QS=[
 ];
 const SECT={A:"Present tenses (Q1–10)",B:"Past tenses (Q11–20)",C:"Future tenses (Q21–30)",ALL:"All tenses (Q1–30)"};
 
+// tense name only (text before the first colon)
+function tense(s){return String(s).split(/[:：]/)[0].trim();}
+
 const GAME_URL="tense-imposter.vercel.app";
 const app=$("#app"),LS="impTeacherGame";
 let uid=null,code=null,gref=null,G=null,busy=false,peek=false,armEnd=false;
@@ -268,7 +271,7 @@ function howTo(open){return `<div class="card howto"><details${open?" open":""}>
  <h3>Students 学生</h3><ol>
   <li>Scan the QR code on the teacher's screen (or open <b>${GAME_URL}</b> and type the 6-digit code), then type your name. 扫二维码或打开网址输入代码，再输入名字。</li>
   <li>The game secretly picks the <b class="rI">imposters</b>. Everyone else is <b class="rC">crew</b>. Hold the role button to check your role. 按住按钮查看身份。</li>
-  <li>Each round: read the tense question. Crew get a <b>real hint</b>; imposters get a <b>fake hint</b>. Discuss out loud and choose an answer. 讨论后作答。</li>
+  <li>Each round: read the tense question. Crew see the <b>correct tense</b>; imposters see a <b>wrong tense</b> plus a secret crewmate to frame. Discuss out loud and choose an answer. 讨论后作答。</li>
   <li>After each answer is shown, everyone can see who chose what. After every few questions (3 by default) comes an emergency meeting: <b>vote</b> to eject the person you think is the imposter, or skip. 每3题投票一次。</li>
   <li>Ejected players become ghosts 👻: they still answer for practice but can't vote. 被淘汰者仍可答题，不能投票。</li></ol>
  <h3>Winning 胜负</h3><ul>
@@ -398,7 +401,12 @@ async function startGame(nImp){
   const roles={};ids.forEach((id,i)=>roles[id]=i<nImp?"I":"C");
   const pool=cfgDraft.set==="ALL"?[...Array(30).keys()]:{A:[0,1,2,3,4,5,6,7,8,9],B:[10,11,12,13,14,15,16,17,18,19],C:[20,21,22,23,24,25,26,27,28,29]}[cfgDraft.set];
   const rounds=Math.min(cfgDraft.rounds,pool.length);
-  const qs=shuffle(pool).slice(0,rounds);
+  // rotate: use questions not played in earlier games first; reset once all have been used
+  let used=[];try{used=JSON.parse(localStorage.getItem("impUsedQs")||"[]");}catch(e){}
+  let fresh=shuffle(pool.filter(i=>!used.includes(i)));
+  if(fresh.length<rounds){const rest=shuffle(pool.filter(i=>!fresh.includes(i)));used=used.filter(i=>!pool.includes(i));fresh=fresh.concat(rest);}
+  const qs=fresh.slice(0,rounds);
+  try{localStorage.setItem("impUsedQs",JSON.stringify([...new Set(used.concat(qs))]));}catch(e){}
   await gref.update({status:"live",startedAt:TS,roles,out:null,
     cfg:{qs,rounds,nImp,dT:cfgDraft.dT,vT:cfgDraft.vT,vE:cfgDraft.vE,set:cfgDraft.set},
     st:{r:0,ph:"q",until:now()+cfgDraft.dT*1000,sab:0}});
